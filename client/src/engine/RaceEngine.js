@@ -14,6 +14,7 @@ import { buildHbmLandmark } from './stackModel.js';
 import { Pickups } from './pickups.js';
 import { CongestionVisual } from './congestionVisual.js';
 import { makeLabel } from './labels.js';
+import { TiltController } from './tilt.js';
 
 const FIXED = 1 / 120;
 const PLAYER_SLOT = 3;
@@ -33,6 +34,13 @@ export class RaceEngine {
   constructor(container, settings, bus) {
     this.container = container; this.bus = bus;
     this.laps = settings.laps; this.difficulty = settings.difficulty; this.autoGas = !!settings.autoGas;
+    // Touch devices only (desktop is untouched): tilt steering, and the view is shifted so the kart sits above the centre item button.
+    this.touch = !!settings.touchControls;
+    this.viewShift = this.touch ? 0.14 : 0;
+    this.steerMode = this.touch ? (settings.steerMode || 'tilt') : 'buttons';
+    this.tilt = this.touch ? new TiltController() : null;
+    if (this.tilt) { this.tilt.invertBrake = !!settings.invertBrake; if (this.steerMode === 'tilt') this.tilt.start(); }
+    this.sensorWait = 0;
     this.track = new Track(TRACKS.interposerHighway);
     this.initRenderer();
     this.initWorld();
@@ -61,6 +69,7 @@ export class RaceEngine {
     this.onResize = () => {
       const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
       r.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      if (this.viewShift) this.camera.setViewOffset(w, h, 0, Math.round(h * this.viewShift), w, h); else this.camera.clearViewOffset();
     };
     this.ro = new ResizeObserver(this.onResize); this.ro.observe(this.container); this.onResize();
   }
@@ -126,14 +135,17 @@ export class RaceEngine {
   // Touch-control API (called by the on-screen buttons)
   setKey(name, down) { if (name in this.keys) this.keys[name] = !!down; }
   setAutoGas(v) { this.autoGas = !!v; }
+  setSteerMode(m) { this.steerMode = m; if (!this.tilt) return; if (m === 'tilt') { this.tilt.start(); this.tilt.calibrate(); } else this.tilt.stop(); }
+  setInvertBrake(v) { if (this.tilt) this.tilt.invertBrake = !!v; }
+  recenter() { this.tilt?.calibrate(); }
   useItemNow() { if (!this.paused) this.useItem(this.player); }
 
   pause() { this.paused = true; }
-  resume() { this.paused = false; this.lastMs = performance.now(); }
+  resume() { this.paused = false; this.lastMs = performance.now(); this.tilt?.calibrate(); } // re-centre the tilt on whatever grip you resume with
 
   dispose() {
     cancelAnimationFrame(this.raf); this.ro.disconnect();
-    window.removeEventListener('keydown', this.onKeyDown); window.removeEventListener('keyup', this.onKeyUp); window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('keydown', this.onKeyDown); window.removeEventListener('keyup', this.onKeyUp); window.removeEventListener('blur', this.onBlur); this.tilt?.stop();
     this.scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.dispose(); }); });
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
@@ -148,6 +160,11 @@ export class RaceEngine {
 
   tick(dt) {
     this.clockT += dt;
+    if (this.tilt && this.steerMode === 'tilt') {
+      if (this.status === 'countdown') this.tilt.calibrate();
+      // No sensor data (permission refused, or the page isn't HTTPS): fall back to on-screen buttons.
+      if (!this.tilt.gotData && (this.sensorWait += dt) > 2.5) { this.setSteerMode('buttons'); this.bus.emit('tilt:unavailable'); }
+    }
     if (this.status === 'countdown') {
       this.countdownLeft -= dt;
       const v = Math.max(Math.ceil(this.countdownLeft), 0);
@@ -206,8 +223,12 @@ export class RaceEngine {
 
   playerInput() {
     const k = this.keys;
-    const throttle = this.autoGas ? (k.down ? -1 : 1) : (k.up ? 1 : 0) - (k.down ? 1 : 0);
-    return { throttle, steer: (k.right ? 1 : 0) - (k.left ? 1 : 0) };
+    const t = this.tilt && this.steerMode === 'tilt' ? this.tilt.read() : null;
+    const brake = k.down || !!t?.brake;
+    let throttle = this.autoGas ? (brake ? -1 : 1) : (k.up ? 1 : 0) - (brake ? 1 : 0);
+    // Braking by tilt only slows you to a stop; reversing stays on the BRAKE button / S key.
+    if (t?.brake && !k.down && this.player.state.speed <= 5) throttle = 0;
+    return { throttle, steer: clamp((k.right ? 1 : 0) - (k.left ? 1 : 0) + (t ? t.steer : 0), -1, 1) };
   }
 
   // ---------- congestion ----------

@@ -53,24 +53,63 @@ function ItemButton({ player, onUse, big, disabled }) {
   );
 }
 
-/** `frozen` = a quiz question is open: the world is stopped, so the controls fade out and ignore touches. */
-export default function TouchControls({ engine, player, autoGas, frozen }) {
+/** Small live gauge of the phone's tilt: the dot slides with steering, and BRAKE lights up when you tilt to brake. */
+function TiltMeter({ engine }) {
+  const dot = useRef(null), brake = useRef(null);
+  useEffect(() => {
+    let raf;
+    const loop = () => {
+      const t = engine.current?.tilt?.read();
+      if (t && dot.current) {
+        dot.current.style.transform = `translateX(${(t.steer * 62).toFixed(1)}px)`;
+        dot.current.style.background = Math.abs(t.steer) > 0.02 ? '#22d3ee' : '#64748b';
+        brake.current.style.opacity = t.brake ? '1' : '0.25';
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div className="flex flex-col items-center gap-1" aria-hidden="true">
+      <span ref={brake} className="rounded bg-red-950/80 px-2 py-0.5 font-display text-[10px] font-bold text-neon-red" style={{ opacity: 0.25 }}>BRAKE</span>
+      <div className="relative h-3 w-40 rounded-full border border-board-700 bg-board-950/70 backdrop-blur-sm">
+        <span className="absolute left-1/2 top-0 h-full w-px bg-slate-600" />
+        <span ref={dot} className="absolute left-1/2 top-1/2 -ml-2 -mt-2 h-4 w-4 rounded-full bg-slate-500 transition-colors" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Touch layout. The item button is bottom-centre (the view is shifted up so it never covers your kart).
+ *   steerMode 'tilt'    : steer by tilting the phone; brake by pulling the top edge toward you. No steering buttons.
+ *   steerMode 'buttons' : fallback when the sensor is unavailable (or chosen): ◀ ▶ on the left, BRAKE on the right.
+ * `frozen` = a quiz question is open: the world is stopped, so the controls fade out and ignore touches.
+ */
+export default function TouchControls({ engine, player, autoGas, steerMode, frozen }) {
   const key = (name) => (down) => engine.current?.setKey(name, down);
-  const item = <ItemButton player={player} onUse={() => engine.current?.useItemNow()} big={autoGas} disabled={frozen} />;
+  const tilt = steerMode === 'tilt';
   return (
     <div aria-hidden={frozen} className={`pointer-events-none absolute transition-opacity ${frozen ? 'opacity-0' : 'opacity-100'}`}
       style={{ inset: 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' }}>
-      <div className="absolute bottom-3 left-3 flex gap-3">
-        <HoldButton label="Steer left" onHold={key('left')} scale={1.1} disabled={frozen} className="text-3xl">◀</HoldButton>
-        <HoldButton label="Steer right" onHold={key('right')} scale={1.1} disabled={frozen} className="text-3xl">▶</HoldButton>
+      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
+        {tilt && <TiltMeter engine={engine} />}
+        <ItemButton player={player} onUse={() => engine.current?.useItemNow()} big disabled={frozen} />
       </div>
-      <div className="absolute bottom-3 right-3 flex flex-col items-end gap-3">
-        {!autoGas && item}
-        <div className="flex items-end gap-3">
-          <HoldButton label="Brake or reverse" onHold={key('down')} tint="red" scale={0.8} disabled={frozen} className="text-xs">BRAKE</HoldButton>
-          {autoGas ? item : <HoldButton label="Accelerate" onHold={key('up')} tint="green" scale={1.1} disabled={frozen} className="text-sm">GAS</HoldButton>}
+
+      {!tilt && (
+        <div className="absolute bottom-3 left-3 flex gap-3">
+          <HoldButton label="Steer left" onHold={key('left')} scale={1.1} disabled={frozen} className="text-3xl">◀</HoldButton>
+          <HoldButton label="Steer right" onHold={key('right')} scale={1.1} disabled={frozen} className="text-3xl">▶</HoldButton>
         </div>
-      </div>
+      )}
+      {(!tilt || !autoGas) && (
+        <div className="absolute bottom-3 right-3 flex items-end gap-3">
+          {!tilt && <HoldButton label="Brake or reverse" onHold={key('down')} tint="red" scale={0.8} disabled={frozen} className="text-xs">BRAKE</HoldButton>}
+          {!autoGas && <HoldButton label="Accelerate" onHold={key('up')} tint="green" scale={1.1} disabled={frozen} className="text-sm">GAS</HoldButton>}
+        </div>
+      )}
     </div>
   );
 }

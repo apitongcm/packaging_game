@@ -16,21 +16,26 @@ function Panel({ title, children, wide }) {
   );
 }
 
-export function EduPopup({ popup, onClose }) {
+export function EduPopup({ popup, onClose, compact }) {
   return (
     <Panel title={popup.title} wide>
       <div className="space-y-3 text-sm leading-relaxed text-slate-200">{popup.body.map((b, i) => <p key={i}>{b}</p>)}</div>
-      <div className="my-4"><StackDiagram /></div>
-      <button className={`${btn} w-full bg-neon-cyan text-board-950`} onClick={onClose}>Continue racing</button>
+      {/* On phones the button comes first so it is never below the fold; desktop keeps text, diagram, button. */}
+      <div className={compact ? 'flex flex-col' : ''}>
+        <div className={`my-4 ${compact ? 'order-2' : ''}`}><StackDiagram /></div>
+        <button className={`${btn} w-full bg-neon-cyan text-board-950 ${compact ? 'order-1 mt-4' : ''}`} onClick={onClose}>Continue racing</button>
+      </div>
     </Panel>
   );
 }
 
-export function PauseMenu({ onResume, onRestart, onExit, touch, autoGas, onToggleAutoGas }) {
+export function PauseMenu({ onResume, onRestart, onExit, touch, autoGas, onToggleAutoGas, steerMode, onToggleSteer, invertBrake, onToggleInvert }) {
   return (
     <Panel title="Paused">
       <div className="flex flex-col gap-2">
         <button className={`${btn} bg-neon-cyan text-board-950`} onClick={onResume}>Resume</button>
+        {touch && <button className={ghost} onClick={onToggleSteer}>Steering: <b className="text-neon-cyan">{steerMode === 'tilt' ? 'Tilt' : 'Buttons'}</b></button>}
+        {touch && steerMode === 'tilt' && <button className={ghost} onClick={onToggleInvert}>Brake: <b className="text-neon-cyan">{invertBrake ? 'push top edge away' : 'pull top edge toward you'}</b></button>}
         {touch && <button className={ghost} onClick={onToggleAutoGas} aria-pressed={autoGas}>Auto-accelerate: <b className={autoGas ? 'text-neon-cyan' : 'text-slate-400'}>{autoGas ? 'On' : 'Off'}</b></button>}
         <button className={ghost} onClick={onRestart}>Restart race</button>
         <button className={ghost} onClick={onExit}>Main menu</button>

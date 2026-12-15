@@ -6,6 +6,7 @@ import { Hud, Countdown } from './Hud.jsx';
 import Toasts from './Toasts.jsx';
 import QuizPanel from './QuizPanel.jsx';
 import TouchControls from './TouchControls.jsx';
+import RotatePrompt from './RotatePrompt.jsx';
 import { PauseMenu, ResultsScreen, EduPopup } from './Overlays.jsx';
 
 export default function RaceScreen({ settings, onExit }) {
@@ -21,17 +22,22 @@ export default function RaceScreen({ settings, onExit }) {
   const [quizResult, setQuizResult] = useState(null);
   const [popup, setPopup] = useState(null);
   const [autoGas, setAutoGas] = useState(settings.autoGas);
+  const [steerMode, setSteerMode] = useState(settings.steerMode || 'tilt');
+  const [invertBrake, setInvertBrake] = useState(!!settings.invertBrake);
 
   const touch = settings.touchControls;
   const compact = touch || vp.small; // phone-sized or finger-driven: compact HUD, nothing in the thumb zones
+  const blocked = touch && vp.portrait; // phones/tablets must be held sideways: no playing in portrait
 
   useEffect(() => {
-    const e = new RaceEngine(mount.current, { ...settings, autoGas }, eventBus);
+    const e = new RaceEngine(mount.current, { ...settings, autoGas, steerMode, invertBrake }, eventBus);
     engine.current = e;
     return () => { e.dispose(); engine.current = null; };
   }, [runKey]);
 
   useEffect(() => { engine.current?.setAutoGas(autoGas); }, [autoGas, runKey]);
+  useEffect(() => { engine.current?.setSteerMode(steerMode); }, [steerMode, runKey]);
+  useEffect(() => { engine.current?.setInvertBrake(invertBrake); }, [invertBrake, runKey]);
 
   useEffect(() => {
     const timers = new Set();
@@ -44,12 +50,16 @@ export default function RaceScreen({ settings, onExit }) {
       'quiz:open': (q) => { setQuizResult(null); setQuiz(q); },
       'quiz:result': (r) => { setQuiz((q) => { r.correctText = q?.options[r.correctIndex]; return null; }); setQuizResult(r); later(() => setQuizResult(null), 6000); },
       popup: setPopup,
+      'tilt:unavailable': () => { setSteerMode('buttons'); const id = ++seq.current; setToasts((l) => [...l.slice(-3), { id, icon: '📱', title: 'Tilt not available', text: 'No motion sensor data (it needs HTTPS and permission), so on-screen buttons are used instead.', tone: 'bad' }]); later(() => setToasts((l) => l.filter((x) => x.id !== id)), 6000); },
     };
     Object.entries(h).forEach(([k, f]) => eventBus.on(k, f));
     return () => { Object.entries(h).forEach(([k, f]) => eventBus.off(k, f)); timers.forEach(clearTimeout); };
   }, []);
 
-  useEffect(() => { if (paused) engine.current?.pause(); else if (!popup) engine.current?.resume(); }, [paused]);
+  // One place decides whether the game clock runs: menu pause, an info popup, or a phone held upright all stop it
+  // (which also stops an open quiz question's countdown).
+  const halted = paused || !!popup || blocked;
+  useEffect(() => { if (halted) engine.current?.pause(); else engine.current?.resume(); }, [halted, runKey]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !results && !popup) setPaused((p) => !p); };
@@ -63,22 +73,25 @@ export default function RaceScreen({ settings, onExit }) {
     setResults(null); setPaused(false); setCount(null); setRace(null); setToasts([]); setQuiz(null); setQuizResult(null); setPopup(null);
     setRunKey((k) => k + 1);
   }, []);
-  const closePopup = () => { setPopup(null); engine.current?.resume(); };
+  const closePopup = () => setPopup(null);
 
   return (
     <div className="game-root relative h-full w-full overflow-hidden">
-      <div ref={mount} key={runKey} className="absolute inset-0" />
+      <div ref={mount} key={runKey} className="game-canvas absolute inset-0" />
       <Hud race={race} compact={compact} portrait={vp.portrait} showItem={!touch} onPause={() => setPaused(true)} />
-      {touch && race && !results && <TouchControls engine={engine} player={race.player} autoGas={autoGas} frozen={!!quiz} />}
+      {touch && race && !results && <TouchControls engine={engine} player={race.player} autoGas={autoGas} steerMode={steerMode} frozen={!!quiz} />}
       <Toasts toasts={toasts} compact={compact} portrait={vp.portrait} />
       <QuizPanel quiz={quiz} left={race?.quiz?.left} result={quizResult} touch={touch} onAnswer={(i) => engine.current?.answerQuiz(i)} />
       <Countdown value={count} />
-      {popup && <EduPopup popup={popup} onClose={closePopup} />}
+      {popup && <EduPopup popup={popup} onClose={closePopup} compact={compact} />}
       {paused && !results && !popup && (
         <PauseMenu onResume={() => setPaused(false)} onRestart={restart} onExit={onExit}
-          touch={touch} autoGas={autoGas} onToggleAutoGas={() => setAutoGas((v) => !v)} />
+          touch={touch} autoGas={autoGas} onToggleAutoGas={() => setAutoGas((v) => !v)}
+          steerMode={steerMode} onToggleSteer={() => setSteerMode((m) => (m === 'tilt' ? 'buttons' : 'tilt'))}
+          invertBrake={invertBrake} onToggleInvert={() => setInvertBrake((v) => !v)} />
       )}
       {results && <ResultsScreen results={results} onRestart={restart} onExit={onExit} />}
+      {blocked && !results && <RotatePrompt />}
     </div>
   );
 }

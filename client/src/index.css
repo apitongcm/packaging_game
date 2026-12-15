@@ -6,8 +6,11 @@ html, body, #root { height: 100%; margin: 0; background: #030712; color: #e2e8f0
 #root { height: 100dvh; } /* dvh: follows the mobile browser's collapsing address bar */
 html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
-/* The race view: no scrolling, zooming, text selection or long-press menus while playing. */
-.game-root { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* The race view: no text selection or long-press menus while playing; only the 3D canvas blocks touch gestures,
+   so menus and popups can still be scrolled with a finger. */
+.game-canvas { touch-action: none; }
+
+.game-root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 
 .circuit-bg {
@@ -29,3 +32,7 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-se
 .toast-in { animation: slidein 0.25s ease-out; }
 .warn-blink { animation: blink 0.9s infinite; }
 @media (prefers-reduced-motion: reduce) { .toast-in, .warn-blink { animation: none; } }
+
+@keyframes rotate-hint { 0%, 15% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); } }
+.rotate-hint { animation: rotate-hint 2.4s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .rotate-hint { animation: none; transform: rotate(-90deg); } }

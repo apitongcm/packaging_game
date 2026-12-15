@@ -3,6 +3,7 @@ import { KART_COLORS } from '@shared/config/gameConfig.js';
 import { cssColor } from '../utils/format.js';
 import StackDiagram from './StackDiagram.jsx';
 import { detectTouch, useViewport } from '../hooks/useViewport.js';
+import { TiltController } from '../engine/tilt.js';
 
 function Choice({ label, options, value, onChange }) {
   return (
@@ -26,20 +27,32 @@ export default function MainMenu({ onStart }) {
   const [learn, setLearn] = useState(false);
   const [touchControls, setTouchControls] = useState(detectTouch); // on by default for phones and tablets
   const [autoGas, setAutoGas] = useState(true);
+  const [steerMode, setSteerMode] = useState('tilt');
+  const [invertBrake, setInvertBrake] = useState(false);
   const { portrait, small } = useViewport();
 
-  const start = () => {
-    if (touchControls) { // go fullscreen where the browser allows it (Android/desktop; iPhone Safari ignores it)
-      try { Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => {}); } catch { /* ignore */ }
+  const mustRotate = touchControls && portrait; // phones/tablets play sideways only
+
+  const start = async () => {
+    if (mustRotate) return;
+    let mode = steerMode;
+    if (touchControls) {
+      // Fullscreen + landscape lock where allowed (Android Chrome); iPhone Safari ignores both. Must start inside the tap.
+      try {
+        Promise.resolve(document.documentElement.requestFullscreen?.())
+          .then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+      } catch { /* ignore */ }
+      // iOS only grants motion access from a tap; if refused we use on-screen buttons.
+      if (mode === 'tilt' && !(await TiltController.requestPermission())) mode = 'buttons';
     }
-    onStart({ laps, difficulty, touchControls, autoGas });
+    onStart({ laps, difficulty, touchControls, autoGas, steerMode: mode, invertBrake });
   };
 
   const wide = small && !portrait; // short landscape (phone on its side): two columns
   const controlsHelp = (
 <dl className={`grid max-w-3xl grid-cols-1 gap-x-8 gap-y-1 text-sm text-slate-400 ${wide ? 'text-xs' : 'mb-6 sm:grid-cols-2'}`}>
-        <div><dt className="inline font-semibold text-slate-200">Drive: </dt><dd className="inline">{touchControls ? `◀ ▶ to steer${autoGas ? ' (the kart accelerates by itself)' : ', GAS and BRAKE'}` : 'W A S D or arrow keys'}</dd></div>
-        <div><dt className="inline font-semibold text-slate-200">Use item: </dt><dd className="inline">{touchControls ? 'tap the item button' : 'Space or E'}</dd></div>
+        <div><dt className="inline font-semibold text-slate-200">Drive: </dt><dd className="inline">{touchControls ? `${steerMode === 'tilt' ? `tilt the phone left / right to steer, pull the top edge ${invertBrake ? 'away from' : 'toward'} you to brake` : '◀ ▶ to steer, BRAKE to slow'}${autoGas ? ' (the kart accelerates by itself)' : ', GAS to accelerate'}` : 'W A S D or arrow keys'}</dd></div>
+        <div><dt className="inline font-semibold text-slate-200">Use item: </dt><dd className="inline">{touchControls ? 'tap the item button (bottom centre)' : 'Space or E'}</dd></div>
         <div><dt className="inline font-semibold text-slate-200">Quiz gates: </dt><dd className="inline">the race freezes until you answer or the timer ends{touchControls ? '' : ' (keys 1 to 4)'}</dd></div>
         <div><dt className="inline font-semibold text-slate-200">Pause: </dt><dd className="inline">{touchControls ? 'the pause button (top right)' : 'Esc'}</dd></div>
       </dl>
@@ -65,10 +78,12 @@ export default function MainMenu({ onStart }) {
         <Choice label="Bot difficulty" value={difficulty} onChange={setDifficulty} options={[{ value: 'easy', label: 'Easy' }, { value: 'normal', label: 'Normal' }, { value: 'hard', label: 'Hard' }]} />
         <Choice label="On-screen controls" value={touchControls} onChange={setTouchControls} options={[{ value: true, label: 'On' }, { value: false, label: 'Off' }]} />
         {touchControls && <Choice label="Auto-accelerate" value={autoGas} onChange={setAutoGas} options={[{ value: true, label: 'On' }, { value: false, label: 'Off' }]} />}
-        {touchControls && portrait && small && <p className="text-xs text-slate-400">Tip: turn your phone sideways for a wider view of the track.</p>}
-        <button onClick={start}
-          className="min-h-12 w-full rounded-lg bg-neon-cyan py-3 font-display text-lg font-bold text-board-950 shadow-[0_0_24px_rgba(34,211,238,0.45)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
-          Start race
+        {touchControls && <Choice label="Steering" value={steerMode} onChange={setSteerMode} options={[{ value: 'tilt', label: 'Tilt' }, { value: 'buttons', label: 'Buttons' }]} />}
+        {touchControls && steerMode === 'tilt' && <Choice label="Brake by" value={invertBrake} onChange={setInvertBrake} options={[{ value: false, label: 'Pull toward me' }, { value: true, label: 'Push away' }]} />}
+        {mustRotate && <p className="text-sm font-semibold text-neon-yellow">Rotate your device to landscape to play.</p>}
+        <button onClick={start} disabled={mustRotate}
+          className="min-h-12 w-full disabled:cursor-not-allowed disabled:opacity-40 rounded-lg bg-neon-cyan py-3 font-display text-lg font-bold text-board-950 shadow-[0_0_24px_rgba(34,211,238,0.45)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          {mustRotate ? 'Rotate to landscape to start' : 'Start race'}
         </button>
         <button onClick={() => setLearn((v) => !v)} aria-expanded={learn}
           className="min-h-11 w-full touch-manipulation rounded-lg border border-board-700 py-2 font-semibold text-slate-300 hover:border-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-neon-cyan">
