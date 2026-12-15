@@ -5,21 +5,26 @@
  */
 import { PauseIcon } from './Hud.jsx';
 
-export default function QuizPanel({ quiz, left, result, onAnswer, touch }) {
+export default function QuizPanel({ quiz, left, result, onAnswer, touch, compact, portrait }) {
   if (!quiz && !result) return null;
   const total = quiz?.timeLimit ?? 1, secs = Math.max(0, left ?? total), urgent = secs <= 3;
-  const pos = 'absolute left-1/2 top-[max(0.5rem,env(safe-area-inset-top))] w-[min(40rem,94vw)] -translate-x-1/2 max-h-[calc(100dvh-1rem)] overflow-y-auto sm:top-24';
+  // The answer banner appears while the race is already running again, so on phones (landscape) it is a slim strip
+  // at the very top, between the HUD cards, leaving the kart and the road ahead uncovered.
+  const slim = !!result && compact && !portrait;
+  const pos = `absolute left-1/2 top-[max(0.5rem,env(safe-area-inset-top))] -translate-x-1/2 max-h-[calc(100dvh-1rem)] overflow-y-auto ${slim ? 'w-[min(26rem,46vw)]' : 'w-[min(40rem,94vw)] sm:top-24'}`;
   return (
     <>
       {quiz && <div className="pointer-events-none absolute inset-0 bg-board-950/55" aria-hidden="true" />}
-      <div className={`${pos} rounded-xl border-2 border-neon-purple bg-board-950/95 p-3 shadow-2xl backdrop-blur sm:p-4 ${result ? 'pointer-events-none' : ''}`}>
+      <div className={`${pos} rounded-xl border-2 ${slim ? 'p-2' : 'p-3 sm:p-4'} ${result
+        ? 'pointer-events-none border-neon-purple/60 bg-board-950/40 [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]' // racing resumes under it: keep the curves visible
+        : 'border-neon-purple bg-board-950/95 shadow-2xl backdrop-blur'}`}>
         {result ? (
           <div role="status">
-            <div className={`font-display text-lg font-bold sm:text-xl ${result.correct ? 'text-neon-green' : 'text-neon-red'}`}>
+            <div className={`font-display font-bold ${slim ? 'text-sm' : 'text-lg sm:text-xl'} ${result.correct ? 'text-neon-green' : 'text-neon-red'}`}>
               {result.correct ? `Correct! +${result.points} points and a speed boost` : result.timedOut ? 'Time is up' : 'Not quite'}
             </div>
-            {!result.correct && <p className="mt-1 text-sm text-slate-300">Correct answer: <b className="text-white">{result.correctText}</b></p>}
-            <p className="mt-2 text-xs leading-relaxed text-slate-200 sm:text-sm">{result.explanation}</p>
+            {!result.correct && <p className={`mt-1 text-slate-200 ${slim ? 'text-[11px]' : 'text-sm'}`}>Correct answer: <b className="text-white">{result.correctText}</b></p>}
+            <p className={`mt-1 leading-snug text-slate-100 ${slim ? 'text-[11px]' : 'mt-2 text-xs sm:text-sm'}`}>{result.explanation}</p>
           </div>
         ) : (
           <div key={quiz.id}>

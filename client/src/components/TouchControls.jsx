@@ -99,10 +99,15 @@ export default function TouchControls({ engine, player, autoGas, steerMode, froz
       </div>
 
       {!tilt && (
-        <div className="absolute bottom-3 left-3 flex gap-3">
-          <HoldButton label="Steer left" onHold={key('left')} scale={1.1} disabled={frozen} className="text-3xl">◀</HoldButton>
-          <HoldButton label="Steer right" onHold={key('right')} scale={1.1} disabled={frozen} className="text-3xl">▶</HoldButton>
-        </div>
+        <>
+          {/* Buttons mode: one button on each side edge, halfway up the screen (easy to reach with either thumb) */}
+          <div className="absolute left-3 top-1/2 -translate-y-1/2">
+            <HoldButton label="Steer left" onHold={key('left')} scale={1.1} disabled={frozen} className="text-3xl">◀</HoldButton>
+          </div>
+          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+            <HoldButton label="Steer right" onHold={key('right')} scale={1.1} disabled={frozen} className="text-3xl">▶</HoldButton>
+          </div>
+        </>
       )}
       {(!tilt || !autoGas) && (
         <div className="absolute bottom-3 right-3 flex items-end gap-3">

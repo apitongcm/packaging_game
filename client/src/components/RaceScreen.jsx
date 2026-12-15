@@ -81,7 +81,7 @@ export default function RaceScreen({ settings, onExit }) {
       <Hud race={race} compact={compact} portrait={vp.portrait} showItem={!touch} onPause={() => setPaused(true)} />
       {touch && race && !results && <TouchControls engine={engine} player={race.player} autoGas={autoGas} steerMode={steerMode} frozen={!!quiz} />}
       <Toasts toasts={toasts} compact={compact} portrait={vp.portrait} />
-      <QuizPanel quiz={quiz} left={race?.quiz?.left} result={quizResult} touch={touch} onAnswer={(i) => engine.current?.answerQuiz(i)} />
+      <QuizPanel quiz={quiz} left={race?.quiz?.left} result={quizResult} touch={touch} compact={compact} portrait={vp.portrait} onAnswer={(i) => engine.current?.answerQuiz(i)} />
       <Countdown value={count} />
       {popup && <EduPopup popup={popup} onClose={closePopup} compact={compact} />}
       {paused && !results && !popup && (

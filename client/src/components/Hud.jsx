@@ -96,7 +96,7 @@ export function Hud({ race, compact, portrait, showItem, onPause }) {
             <button type="button" aria-label="Pause" onClick={onPause} className="pointer-events-auto flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg border border-board-700 bg-board-950/80 text-white backdrop-blur"><PauseIcon className="h-5 w-5" /></button>
             <div className="w-full space-y-px rounded-lg border border-board-700 bg-board-950/80 p-1 backdrop-blur">
               {race.standings.map((r) => (
-                <div key={r.id} className="flex items-center gap-1.5 rounded px-1 text-[11px] leading-4" style={{ background: r.isPlayer ? 'rgba(34,211,238,0.14)' : 'transparent' }}>
+                <div key={r.id} className="flex items-center gap-1.5 rounded px-1 text-[11px] leading-[15px]" style={{ background: r.isPlayer ? 'rgba(34,211,238,0.14)' : 'transparent' }}>
                   <span className="w-2 text-right font-display text-[9px] text-slate-400">{r.position}</span>
                   <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: cssColor(r.color) }} />
                   <span className="flex-1 truncate">{r.name}</span>
