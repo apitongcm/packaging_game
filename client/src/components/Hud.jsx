@@ -88,7 +88,7 @@ export function Hud({ race, compact, portrait, showItem, onPause }) {
               <span className="font-display text-lg font-bold leading-tight text-white">P{p.position}<span className="text-[10px] font-medium text-slate-400">/6</span></span>
               <span className="font-display text-sm text-white">{p.speed}<span className="text-[10px] text-slate-400"> km/h</span></span>
             </div>
-            <div className="text-[10px] text-slate-300">Quiz <b className="text-white">{p.score.quiz}</b> · HBM <b className="text-white">{p.score.hbm}</b> · Jam <b className="text-white">{p.score.congestion}</b></div>
+            <div className="text-[10px] text-slate-300">{!race.fun && <>Quiz <b className="text-white">{p.score.quiz}</b> · </>}HBM <b className="text-white">{p.score.hbm}</b> · Jam <b className="text-white">{p.score.congestion}</b></div>
             {p.congested && <div className="text-[10px] font-semibold text-neon-red">Congested lane (-55%)</div>}
           </div>
 
@@ -145,7 +145,7 @@ export function Hud({ race, compact, portrait, showItem, onPause }) {
           {p.congested && <div className="text-xs font-semibold text-neon-red">In congested lane (-55%)</div>}
         </div>
         <div className="rounded-lg border border-board-700 bg-board-950/80 px-3 py-1.5 text-xs text-slate-300 backdrop-blur">
-          Quiz <b className="text-white">{p.score.quiz}</b> · HBM <b className="text-white">{p.score.hbm}</b> · Congestion <b className="text-white">{p.score.congestion}</b>
+          {!race.fun && <>Quiz <b className="text-white">{p.score.quiz}</b> · </>}HBM <b className="text-white">{p.score.hbm}</b> · Congestion <b className="text-white">{p.score.congestion}</b>
         </div>
       </div>
 

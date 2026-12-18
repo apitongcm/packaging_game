@@ -18,7 +18,7 @@ import { TiltController } from './tilt.js';
 
 const FIXED = 1 / 120;
 const PLAYER_SLOT = 3;
-const GATES = [40, 100, 150];
+const GATES = RACE.quizGateSamples;
 const QUIZ_TIME = 10;
 const HBM_FACTS = [
   'HBM components collected. Each HBM stack holds 8 to 12 DRAM dies.',
@@ -39,8 +39,9 @@ export class RaceEngine {
     this.viewShift = this.touch ? 0.14 : 0;
     this.steerMode = this.touch ? (settings.steerMode || 'tilt') : 'buttons';
     this.tilt = this.touch ? new TiltController() : null;
-    if (this.tilt) { this.tilt.invertBrake = !!settings.invertBrake; if (this.steerMode === 'tilt') this.tilt.start(); }
+    if (this.tilt) { this.tilt.invertBrake = !!settings.invertBrake; this.tilt.setSensitivity(settings.tiltSensitivity); if (this.steerMode === 'tilt') this.tilt.start(); }
     this.sensorWait = 0;
+    this.funMode = !!settings.funMode; // no quiz gates or questions anywhere
     this.track = new Track(TRACKS.interposerHighway);
     this.initRenderer();
     this.initWorld();
@@ -79,7 +80,7 @@ export class RaceEngine {
     this.landmark = buildHbmLandmark(this.scene, this.track.world.width / 2, 850);
     this.pickups = new Pickups(this.scene, this.track);
     this.congestionVis = new CongestionVisual(this.scene, this.track);
-    GATES.forEach((s) => this.scene.add(buildGate(this.track, s, 'QUIZ GATE')));
+    if (!this.funMode) GATES.forEach((s) => this.scene.add(buildGate(this.track, s, 'QUIZ GATE'))); // 'Just for fun': no gates at all
     this.fx = [];
   }
 
@@ -136,6 +137,7 @@ export class RaceEngine {
   setKey(name, down) { if (name in this.keys) this.keys[name] = !!down; }
   setAutoGas(v) { this.autoGas = !!v; }
   setSteerMode(m) { this.steerMode = m; if (!this.tilt) return; if (m === 'tilt') { this.tilt.start(); this.tilt.calibrate(); } else this.tilt.stop(); }
+  setTiltSensitivity(level) { this.tilt?.setSensitivity(level); }
   setInvertBrake(v) { if (this.tilt) this.tilt.invertBrake = !!v; }
   recenter() { this.tilt?.calibrate(); }
   useItemNow() { if (!this.paused) this.useItem(this.player); }
@@ -315,7 +317,7 @@ export class RaceEngine {
   // ---------- quiz ----------
   checkGates(prev, cur) {
     const n = this.track.n;
-    if (cur <= 0 || this.quiz || this.pendingQuiz || this.status !== 'racing') return;
+    if (this.funMode || cur <= 0 || this.quiz || this.pendingQuiz || this.status !== 'racing') return;
     if (GATES.some((g) => Math.floor((cur - g) / n) > Math.floor((prev - g) / n))) this.pendingQuiz = true;
   }
 
@@ -356,7 +358,7 @@ export class RaceEngine {
     const best = (key) => rows.reduce((a, b) => (b[key] > a[key] ? b : a));
     const s = this.player.stats, me = rows.find((r) => r.isPlayer);
     return {
-      rows, grandPrix: best('total').name, engineer: best('knowledge').name,
+      funMode: this.funMode, rows, grandPrix: best('total').name, engineer: best('knowledge').name,
       player: { rank: me.rank, finishTime: me.finishTime, quizCorrect: s.quizCorrect, quizTotal: s.quizTotal, accuracy: s.quizTotal ? Math.round((100 * s.quizCorrect) / s.quizTotal) : null, items: s.items, hbm: s.hbm, congestionClean: s.congestionClean },
     };
   }
@@ -375,7 +377,7 @@ export class RaceEngine {
         effects: p.effects.map((e) => ({ id: e.def.id, name: e.def.name, icon: e.def.icon, kind: e.def.kind, remaining: Math.max(0, e.until - now) })),
         score: { quiz: p.score.quiz, hbm: p.score.hbm, congestion: p.score.congestion },
       },
-      frozen: !!this.quiz, quiz: this.quiz && { left: Math.max(0, this.quiz.left), total: QUIZ_TIME },
+      fun: this.funMode, frozen: !!this.quiz, quiz: this.quiz && { left: Math.max(0, this.quiz.left), total: QUIZ_TIME },
       congestion: ev && phase !== 'done' ? { phase, remaining: Math.max(0, (phase === 'warning' ? ev.activeAt : ev.endsAt) - now), density: densityAt(ev, now), free: LANE_NAMES[ev.free] } : null,
     });
   }

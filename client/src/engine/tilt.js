@@ -6,9 +6,16 @@
 const DEG = 180 / Math.PI;
 const wrap = (a) => ((a + 540) % 360) - 180;
 
+// Sensitivity levels: roll angle (degrees) that is ignored around neutral, and the roll that gives full steering lock.
+// A bigger "full" angle = a calmer, less twitchy wheel. 'normal' is the default.
+export const SENSITIVITY = {
+  low:    { deadzone: 5, full: 44 },
+  normal: { deadzone: 4, full: 34 },
+  high:   { deadzone: 3, full: 26 },
+};
+
 export const TILT = {
-  deadzone: 3,    // degrees of roll ignored around neutral
-  full: 24,       // degrees of roll for full steering lock
+  curve: 1.2,     // >1 = gentle near the centre, stronger toward full lock (finer control for small corrections)
   brakeOn: 14,    // degrees of pitch that start braking
   brakeOff: 9,    // ...and the lower value at which braking stops (hysteresis stops flicker)
   smooth: 0.35,   // 0..1, higher = snappier, lower = steadier
@@ -20,7 +27,7 @@ export class TiltController {
     this.listening = false; this.gotData = false;
     this.sx = 0; this.sy = 1; this.uz = 0;           // smoothed "up" vector in screen axes (right, up, out-of-screen)
     this.neutral = { roll: 0, pitch: 0 };
-    this.flip = false; this.invertBrake = false; this.braking = false;
+    this.flip = false; this.invertBrake = false; this.braking = false; this.level = 'normal';
     this.out = { steer: 0, brake: false, roll: 0, pitch: 0 };
   }
 
@@ -35,6 +42,8 @@ export class TiltController {
     }
     return true;
   }
+
+  setSensitivity(level) { if (SENSITIVITY[level]) this.level = level; }
 
   start() { if (!this.listening) { window.addEventListener('deviceorientation', this.onEvent); this.listening = true; } }
   stop() { if (this.listening) { window.removeEventListener('deviceorientation', this.onEvent); this.listening = false; } }
@@ -78,8 +87,8 @@ export class TiltController {
     const a = this.angles();
     const roll = wrap(a.roll - this.neutral.roll);
     let pitch = a.pitch - this.neutral.pitch; if (this.invertBrake) pitch = -pitch;
-    const m = Math.abs(roll);
-    const steer = m < TILT.deadzone ? 0 : Math.sign(roll) * Math.min(1, (m - TILT.deadzone) / (TILT.full - TILT.deadzone));
+    const m = Math.abs(roll), { deadzone, full } = SENSITIVITY[this.level];
+    const steer = m < deadzone ? 0 : Math.sign(roll) * Math.pow(Math.min(1, (m - deadzone) / (full - deadzone)), TILT.curve);
     const down = -pitch;
     this.braking = this.braking ? down > TILT.brakeOff : down > TILT.brakeOn;
     return (this.out = { steer, brake: this.braking, roll, pitch });

@@ -24,13 +24,14 @@ export default function RaceScreen({ settings, onExit }) {
   const [autoGas, setAutoGas] = useState(settings.autoGas);
   const [steerMode, setSteerMode] = useState(settings.steerMode || 'tilt');
   const [invertBrake, setInvertBrake] = useState(!!settings.invertBrake);
+  const [tiltSensitivity, setTiltSensitivity] = useState(settings.tiltSensitivity || 'normal');
 
   const touch = settings.touchControls;
   const compact = touch || vp.small; // phone-sized or finger-driven: compact HUD, nothing in the thumb zones
   const blocked = touch && vp.portrait; // phones/tablets must be held sideways: no playing in portrait
 
   useEffect(() => {
-    const e = new RaceEngine(mount.current, { ...settings, autoGas, steerMode, invertBrake }, eventBus);
+    const e = new RaceEngine(mount.current, { ...settings, autoGas, steerMode, invertBrake, tiltSensitivity }, eventBus);
     engine.current = e;
     return () => { e.dispose(); engine.current = null; };
   }, [runKey]);
@@ -38,6 +39,7 @@ export default function RaceScreen({ settings, onExit }) {
   useEffect(() => { engine.current?.setAutoGas(autoGas); }, [autoGas, runKey]);
   useEffect(() => { engine.current?.setSteerMode(steerMode); }, [steerMode, runKey]);
   useEffect(() => { engine.current?.setInvertBrake(invertBrake); }, [invertBrake, runKey]);
+  useEffect(() => { engine.current?.setTiltSensitivity(tiltSensitivity); }, [tiltSensitivity, runKey]);
 
   useEffect(() => {
     const timers = new Set();
@@ -88,7 +90,8 @@ export default function RaceScreen({ settings, onExit }) {
         <PauseMenu onResume={() => setPaused(false)} onRestart={restart} onExit={onExit}
           touch={touch} autoGas={autoGas} onToggleAutoGas={() => setAutoGas((v) => !v)}
           steerMode={steerMode} onToggleSteer={() => setSteerMode((m) => (m === 'tilt' ? 'buttons' : 'tilt'))}
-          invertBrake={invertBrake} onToggleInvert={() => setInvertBrake((v) => !v)} />
+          invertBrake={invertBrake} onToggleInvert={() => setInvertBrake((v) => !v)}
+          tiltSensitivity={tiltSensitivity} onCycleSensitivity={() => setTiltSensitivity((s) => ({ low: 'normal', normal: 'high', high: 'low' }[s]))} />
       )}
       {results && <ResultsScreen results={results} onRestart={restart} onExit={onExit} />}
       {blocked && !results && <RotatePrompt />}

@@ -16,6 +16,9 @@ export const PHYSICS = {
 };
 
 export const RACE = {
+  // Where the quiz gates sit on the track, as sample indices (the track has 192 per lap). One gate = one question per lap
+  // (about every 13-15 s of racing). Add more numbers for more questions, e.g. [40, 100, 150] = three per lap.
+  quizGateSamples: [100],
   laps: 3,
   countdownSeconds: 3,
   maxPlayers: 6,

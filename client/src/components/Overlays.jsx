@@ -29,12 +29,13 @@ export function EduPopup({ popup, onClose, compact }) {
   );
 }
 
-export function PauseMenu({ onResume, onRestart, onExit, touch, autoGas, onToggleAutoGas, steerMode, onToggleSteer, invertBrake, onToggleInvert }) {
+export function PauseMenu({ onResume, onRestart, onExit, touch, autoGas, onToggleAutoGas, steerMode, onToggleSteer, invertBrake, onToggleInvert, tiltSensitivity, onCycleSensitivity }) {
   return (
     <Panel title="Paused">
       <div className="flex flex-col gap-2">
         <button className={`${btn} bg-neon-cyan text-board-950`} onClick={onResume}>Resume</button>
         {touch && <button className={ghost} onClick={onToggleSteer}>Steering: <b className="text-neon-cyan">{steerMode === 'tilt' ? 'Tilt' : 'Buttons'}</b></button>}
+        {touch && steerMode === 'tilt' && <button className={ghost} onClick={onCycleSensitivity}>Tilt sensitivity: <b className="text-neon-cyan">{{ low: 'Low', normal: 'Normal', high: 'High' }[tiltSensitivity]}</b></button>}
         {touch && steerMode === 'tilt' && <button className={ghost} onClick={onToggleInvert}>Brake: <b className="text-neon-cyan">{invertBrake ? 'push top edge away' : 'pull top edge toward you'}</b></button>}
         {touch && <button className={ghost} onClick={onToggleAutoGas} aria-pressed={autoGas}>Auto-accelerate: <b className={autoGas ? 'text-neon-cyan' : 'text-slate-400'}>{autoGas ? 'On' : 'Off'}</b></button>}
         <button className={ghost} onClick={onRestart}>Restart race</button>
@@ -54,21 +55,21 @@ export function ResultsScreen({ results, onRestart, onExit }) {
         <div className="rounded-lg border border-neon-purple/60 bg-purple-950/30 p-3"><div className="text-xs text-purple-200">Semiconductor Engineer Champion</div><div className="font-display text-xl font-bold text-white">🎓 {results.engineer}</div></div>
       </div>
       <div className="mb-4 overflow-x-auto"><table className="w-full min-w-[30rem] text-left text-sm">
-        <thead className="text-xs text-slate-400"><tr><th className="py-1">Pos</th><th>Kart</th><th>Time</th><th className="text-right">Place</th><th className="text-right">Quiz</th><th className="text-right">HBM</th><th className="text-right">Jam</th><th className="text-right">Total</th></tr></thead>
+        <thead className="text-xs text-slate-400"><tr><th className="py-1">Pos</th><th>Kart</th><th>Time</th><th className="text-right">Place</th>{!results.funMode && <th className="text-right">Quiz</th>}<th className="text-right">HBM</th><th className="text-right">Jam</th><th className="text-right">Total</th></tr></thead>
         <tbody>
           {results.rows.map((r) => (
             <tr key={r.id} className={`border-t border-board-700 ${r.isPlayer ? 'bg-neon-cyan/10' : ''}`}>
               <td className="py-1.5 font-display">{r.rank}</td>
               <td><span className="mr-2 inline-block h-3 w-3 rounded-sm align-middle" style={{ background: cssColor(r.color) }} />{r.name}</td>
               <td className="font-display text-xs">{r.finished ? formatTime(r.finishTime) : 'DNF'}</td>
-              <td className="text-right">{r.points.place}</td><td className="text-right">{r.points.quiz}</td><td className="text-right">{r.points.hbm}</td><td className="text-right">{r.points.congestion}</td>
+              <td className="text-right">{r.points.place}</td>{!results.funMode && <td className="text-right">{r.points.quiz}</td>}<td className="text-right">{r.points.hbm}</td><td className="text-right">{r.points.congestion}</td>
               <td className="text-right font-display font-bold">{r.total}</td>
             </tr>
           ))}
         </tbody>
       </table></div>
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {stat('Your quiz accuracy', p.accuracy == null ? 'n/a' : `${p.accuracy}% (${p.quizCorrect}/${p.quizTotal})`)}
+        {results.funMode ? stat('Your position', `${p.rank} / ${results.rows.length}`) : stat('Your quiz accuracy', p.accuracy == null ? 'n/a' : `${p.accuracy}% (${p.quizCorrect}/${p.quizTotal})`)}
         {stat('Your time', p.finishTime ? formatTime(p.finishTime) : 'DNF')}
         {stat('Items collected', p.items)}
         {stat('HBM components', p.hbm)}

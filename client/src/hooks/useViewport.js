@@ -12,5 +12,5 @@ export function useViewport() {
     window.addEventListener('resize', on); window.addEventListener('orientationchange', on);
     return () => { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on); };
   }, []);
-  return { portrait: v.h > v.w, small: v.h < 520 || v.w < 640 };
+  return { w: v.w, h: v.h, portrait: v.h > v.w, small: v.h < 520 || v.w < 640 };
 }
